@@ -9,19 +9,32 @@ module sync_fifo(
     logic [7:0] mem [0:15];
     logic [3:0] head, tail;
     logic [4:0] count;
-    assign empty = count == 0;
-    assign full = count == 16;
-    wire take = pop && !empty;
-    wire put = push && (!full || take);
+    // Decode occupancy locally so the output registers need no feedback.
+    wire take = pop && (count != 0);
+    wire put = push && ((count != 16) || take);
+    logic [4:0] next_count;
+    always_comb begin
+        case ({put,take})
+            2'b10: next_count = count + 1'b1;
+            2'b01: next_count = count - 1'b1;
+            default: next_count = count;
+        endcase
+    end
 
     always_ff @(posedge clk) begin
         if (reset) begin
             head <= 0;
             tail <= 0;
             count <= 0;
+            empty <= 1;
+            full <= 0;
             valid <= 0;
             dout <= 0;
         end else begin
+            // Flags describe occupancy after this edge, with no extra cycle.
+            count <= next_count;
+            empty <= next_count == 0;
+            full <= next_count == 16;
             valid <= take;
             if (take) begin
                 dout <= mem[head];
@@ -31,11 +44,6 @@ module sync_fifo(
                 mem[tail] <= din;
                 tail <= tail + 1'b1;
             end
-            case ({put,take})
-                2'b10: count <= count + 1'b1;
-                2'b01: count <= count - 1'b1;
-                default: count <= count;
-            endcase
         end
     end
 endmodule

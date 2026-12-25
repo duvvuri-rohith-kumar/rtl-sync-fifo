@@ -1,0 +1,6 @@
+Command: phys_opt_design -hold_fix
+INFO: [Physopt 32-668] Estimated Timing Summary | WNS=1.348 | TNS=0.000 | WHS=-3.180 | THS=-179.169 |
+INFO: [Physopt 32-234] Optimized 13 nets. Inserted 0 new ZHOLD_DELAYs. Calibrated 0 existing ZHOLD_DELAYs. Inserted 15 buffers.
+INFO: [Physopt 32-668] Estimated Timing Summary | WNS=1.348 | TNS=0.000 | WHS=-0.198 | THS=-3.148 |
+INFO: [Physopt 32-669] Post Physical Optimization Timing Summary | WNS=1.348 | TNS=0.000 | WHS=-0.198 | THS=-3.148 |
+INFO: [Route 35-57] Estimated Timing Summary | WNS=1.701  | TNS=0.000  | WHS=0.033  | THS=0.000  |

@@ -16,18 +16,24 @@ Sample the registered output only when valid is high. At full occupancy the read
 
 ## Vivado synthesis and timing
 
-Vivado 2025.2 ran synthesis, placement and routing out of context for the Artix-7 **xc7a35tcpg236-1**. The [benchmark constraints](reports/benchmark.xdc) use a 10 ns clock on the FIFO clock input (100 MHz). Input and output delays each range from 0 to 1 ns. The reset input is synchronous and has the same constraints as the other data inputs.
+**100 MHz benchmark passed after routing.** Vivado 2025.2 reported zero failing setup and hold endpoints out of 145, and all 37 pulse-width checks passed. All 72 routable nets were fully routed on the Artix-7 xc7a35tcpg236-1.
 
-| Stage | LUTs | Registers | Block RAM tiles | DSPs | Worst setup slack | Worst hold slack |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Synthesis | 25 | 22 | 0 | 0 | +5.427 ns | −0.432 ns |
-| Routing | 21 | 22 | 0 | 0 | +5.187 ns | −0.432 ns |
+| Stage | Slice LUTs | Flip-flops | Worst setup slack | Worst hold slack | Failing hold endpoints |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Synthesis estimate | 30 | 24 | +3.889 ns | -1.236 ns | 70 |
+| Routed implementation | 42 | 24 | +1.700 ns | +0.036 ns | 0 |
 
-**Hold timing failed at 36 of 145 endpoints after routing.** All setup checks passed. The worst hold path goes from `din[0]` to the distributed RAM input `mem_reg_0_15_0_5/RAMA/I`. Total hold slack was −7.436 ns. Vivado could not estimate clock delay and skew because the standalone clock has no assigned `HD.CLK_SRC`. Check these paths in the parent design with the real clock buffer and upstream data arrival times before relying on the 100 MHz target.
+The routed design uses 13 slice and 11 I/O flip-flops. Six LUTs implement distributed memory. No block RAM or DSP blocks are used.
 
-Vivado used distributed memory, with 8 LUTs counted as memory after synthesis and 6 after routing. These are included in the LUT totals. All 23 routable nets were routed with zero routing errors.
+### How the hold violations were resolved
 
-**Scope.** Vivado [warned](reports/implementation_warnings.rpt) that block ports lack fixed partition pin locations. Port delays are estimates and some connectivity checks are limited. These runs exclude board wiring and physical I/O buffers. Recheck timing in the complete FPGA design.
+The [previous out-of-context run](https://github.com/rohith-kumar-1819/rtl-sync-fifo/blob/0851bf06be8b6937d68e46d8fa4a6f032ce88bbd/reports/routed_timing.rpt) reported 36 failing hold endpoints and -0.432 ns worst hold slack. Its port routes and clock source were incomplete. This run uses the FIFO as the FPGA top level so Vivado can place the I/O buffers and route the clock through a BUFG.
+
+- The [timing budget](reports/benchmark.xdc) remains 10 ns with 0 ns minimum and 1 ns maximum input and output delays. No timing exceptions were added.
+- The FIFO registers full and empty from the next occupancy value. Internal control uses the current count. This allows all 11 output bits to use I/O registers without introducing another cycle of latency.
+- [Physical hold optimization](reports/hold_optimization.rpt) inserted 15 buffers. The final [timing report](reports/routed_timing.rpt) shows the tightest hold path from tail_reg[0] to a distributed RAM write-address input. The remaining margin is 36 ps.
+
+**Hardware scope.** This standalone benchmark uses automatically placed pins, LVCMOS18 and FAST output slew. See the [I/O placement](reports/io.rpt) and [clock resources](reports/clocks.rpt). Before using a board, assign its actual pins, bank voltages, I/O standards and interface timing, then repeat implementation. No board bitstream was generated.
 
 [Read the synthesis log](reports/synthesis.rpt) · [Route status](reports/route_status.rpt) · [Reproduction script](reports/run.tcl)
 
@@ -37,7 +43,9 @@ Vivado used distributed memory, with 8 LUTs counted as memory after synthesis an
 | Static timing | [Estimated paths](reports/synth_timing.rpt) | [Routed paths](reports/routed_timing.rpt) |
 | Constraint coverage | [Synthesis checks](reports/synth_checks.rpt) | [Routing checks](reports/routed_checks.rpt) |
 
-To reproduce the reports, run `vivado -mode batch -source /absolute/path/to/reports/run.tcl` from a scratch directory. The script refreshes the timing, utilization, constraint and routing reports beside it. The synthesis transcript and warning list are excerpts from the Vivado log. Local paths and host details have been removed.
+To reproduce the reports, run `vivado -mode batch -source /absolute/path/to/reports/run.tcl` from a scratch directory. The script refreshes the timing, utilization, constraint and routing reports beside it. The synthesis transcript, optimization summary and [warning list](reports/implementation_warnings.rpt) are excerpts from the Vivado log. Local paths and host details have been removed.
+
+Run `python reports/check_timing.py` from the repository root to check routed slack, endpoint coverage and routing status. The checker exits with a nonzero status on failure.
 
 ## RTL schematic and waveforms
 
@@ -67,4 +75,4 @@ xelab tb -debug typical -s fifo
 xsim fifo -tclbatch results/trace.tcl
 ```
 
-Vivado Simulator 2025.2 reported **PASS 1070 cycles**. A SystemVerilog queue tracks expected bytes independently of the RTL pointers. The test checks empty and full boundaries, pointer wraparound, 1,000 randomized transactions and reset during traffic. The simulation checks functional behavior. The separate Vivado reports above cover implementation and static timing.
+Vivado Simulator 2025.2 reported **PASS 1070 cycles**. All 14 signals in the original trace matched the revised design at every recorded transition. A SystemVerilog queue tracks expected bytes independently of the RTL pointers. The test checks empty and full boundaries, pointer wraparound, 1,000 randomized transactions and reset during traffic. The simulation checks functional behavior. The separate Vivado reports above cover implementation and static timing.
