@@ -27,7 +27,7 @@ The routed design uses 13 slice and 11 I/O flip-flops. Six LUTs implement distri
 
 ### How the hold violations were resolved
 
-The [previous out-of-context run](https://github.com/rohith-kumar-1819/rtl-sync-fifo/blob/0851bf06be8b6937d68e46d8fa4a6f032ce88bbd/reports/routed_timing.rpt) reported 36 failing hold endpoints and -0.432 ns worst hold slack. Its port routes and clock source were incomplete. This run uses the FIFO as the FPGA top level so Vivado can place the I/O buffers and route the clock through a BUFG.
+The [previous out-of-context run](https://github.com/duvvuri-rohith-kumar/rtl-sync-fifo/blob/0851bf06be8b6937d68e46d8fa4a6f032ce88bbd/reports/routed_timing.rpt) reported 36 failing hold endpoints and -0.432 ns worst hold slack. Its port routes and clock source were incomplete. This run uses the FIFO as the FPGA top level so Vivado can place the I/O buffers and route the clock through a BUFG.
 
 - The [timing budget](reports/benchmark.xdc) remains 10 ns with 0 ns minimum and 1 ns maximum input and output delays. No timing exceptions were added.
 - The FIFO registers full and empty from the next occupancy value. Internal control uses the current count. This allows all 11 output bits to use I/O registers without introducing another cycle of latency.
